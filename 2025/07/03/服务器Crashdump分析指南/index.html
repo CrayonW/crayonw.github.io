@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 7.3.0">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="https://cdn.jsdelivr.net/gh/CrayonW/note-gen-image-sync@main/cover/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="https://cdn.jsdelivr.net/gh/CrayonW/note-gen-image-sync@main/cover/favicon.ico">
+  <link rel="icon" type="image/png" sizes="16x16" href="https://cdn.jsdelivr.net/gh/CrayonW/note-gen-image-sync@main/cover/favicon.ico">
+  <link rel="mask-icon" href="https://cdn.jsdelivr.net/gh/CrayonW/note-gen-image-sync@main/cover/favicon.ico" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/5.0.31/fancybox/fancybox.css" integrity="sha256-gkQVf8UKZgQ0HyuxL/VnacadJ+D2Kox2TCEBuNQg5+w=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"crayonw.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.27.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"remove","padding":18,"offset":12},"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":true,"style":"flat"},"fold":{"enable":false,"height":500},"language":true},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="本文系统讲解服务器Crashdump分析的核心知识，涵盖Crashdump简介、RAS技术与错误分类（透明错误、可纠正错误、延迟错误、不可纠正错误、硬件永久性故障）、MCA架构（基本概念、EMCA机制、故障分类）、Intel G40&#x2F;G50 crashdump文件解析方法、BMC下载crashdump日志步骤、关键日志文件（BAFI_crashdump.json、AssertInformation">
+<meta property="og:type" content="article">
+<meta property="og:title" content="服务器Crashdump分析指南">
+<meta property="og:url" content="https://crayonw.github.io/2025/07/03/%E6%9C%8D%E5%8A%A1%E5%99%A8Crashdump%E5%88%86%E6%9E%90%E6%8C%87%E5%8D%97/index.html">
+<meta property="og:site_name" content="Crayon Personal Blog site">
+<meta property="og:description" content="本文系统讲解服务器Crashdump分析的核心知识，涵盖Crashdump简介、RAS技术与错误分类（透明错误、可纠正错误、延迟错误、不可纠正错误、硬件永久性故障）、MCA架构（基本概念、EMCA机制、故障分类）、Intel G40&#x2F;G50 crashdump文件解析方法、BMC下载crashdump日志步骤、关键日志文件（BAFI_crashdump.json、AssertInformation">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2025-07-03T04:00:00.000Z">
+<meta property="article:modified_time" content="2025-07-03T04:00:00.000Z">
+<meta property="article:author" content="wangjun">
+<meta property="article:tag" content="服务器">
+<meta property="article:tag" content="Crashdump">
+<meta property="article:tag" content="RAS">
+<meta property="article:tag" content="MCA">
+<meta property="article:tag" content="故障分析">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://crayonw.github.io/2025/07/03/%E6%9C%8D%E5%8A%A1%E5%99%A8Crashdump%E5%88%86%E6%9E%90%E6%8C%87%E5%8D%97/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":"","permalink":"https://crayonw.github.io/2025/07/03/%E6%9C%8D%E5%8A%A1%E5%99%A8Crashdump%E5%88%86%E6%9E%90%E6%8C%87%E5%8D%97/","path":"2025/07/03/服务器Crashdump分析指南/","title":"服务器Crashdump分析指南"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>服务器Crashdump分析指南 | Crayon Personal Blog site</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-77MYZYRSES"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-77MYZYRSES","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/5.0.31/fancybox/fancybox.umd.js" integrity="sha256-a+H7FYzJv6oU2hfsfDGM2Ohw/cR9v+hPfxHCLdmCrE8=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<link rel="alternate" href="/atom.xml" title="Crayon Personal Blog site" type="application/atom+xml">
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Crayon Personal Blog site</p>
+      <i class="logo-line"></i>
+    </a>
+      <p class="site-subtitle" itemprop="description">专注分享计算机技术与行业动态，欢迎关注！</p>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://crayonw.github.io/2025/07/03/%E6%9C%8D%E5%8A%A1%E5%99%A8Crashdump%E5%88%86%E6%9E%90%E6%8C%87%E5%8D%97/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="https://avatars.githubusercontent.com/u/17792594?v=4&size=64">
+      <meta itemprop="name" content="wangjun">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Crayon Personal Blog site">
+      <meta itemprop="description" content="一个分享信息和计算机知识的个人小站点">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="服务器Crashdump分析指南 | Crayon Personal Blog site">
+      <meta itemprop="description" content="本文系统讲解服务器Crashdump分析的核心知识，涵盖Crashdump简介、RAS技术与错误分类（透明错误、可纠正错误、延迟错误、不可纠正错误、硬件永久性故障）、MCA架构（基本概念、EMCA机制、故障分类）、Intel G40&#x2F;G50 crashdump文件解析方法、BMC下载crashdump日志步骤、关键日志文件（BAFI_crashdump.json、AssertInformation.dat、idl.log、maintenance.log）及MCE问题分析流程，是服务器硬件故障诊断的实用指南。">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          服务器Crashdump分析指南
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2025-07-03 12:00:00" itemprop="dateCreated datePublished" datetime="2025-07-03T12:00:00+08:00">2025-07-03</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%A1%AC%E4%BB%B6/" itemprop="url" rel="index"><span itemprop="name">服务器硬件</span></a>
+        </span>
+    </span>
+
+  
+</div>
+
+            <div class="post-description">本文系统讲解服务器Crashdump分析的核心知识，涵盖Crashdump简介、RAS技术与错误分类（透明错误、可纠正错误、延迟错误、不可纠正错误、硬件永久性故障）、MCA架构（基本概念、EMCA机制、故障分类）、Intel G40/G50 crashdump文件解析方法、BMC下载crashdump日志步骤、关键日志文件（BAFI_crashdump.json、AssertInformation.dat、idl.log、maintenance.log）及MCE问题分析流程，是服务器硬件故障诊断的实用指南。</div>
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="服务器Crashdump分析指南"><a href="#服务器Crashdump分析指南" class="headerlink" title="服务器Crashdump分析指南"></a>服务器Crashdump分析指南</h1><h2 id="Crashdump简介"><a href="#Crashdump简介" class="headerlink" title="Crashdump简介"></a>Crashdump简介</h2><p>Crashdump是服务器硬件故障(如内存、CPU、PCIe设备等)导致机器宕机、死机或触发重启时，服务器带外管理系统抓取的CPU寄存器信息。通过分析这些信息，可以确定导致故障的具体原因。</p>
+<p>服务器硬件故障触发CPU的错误检测机制(如Intel的RAS系统)，系统将当前CPU寄存器状态保存为crashdump.json文件，并且自动生成解析文件BAFI_crasdump.json，用于后续分析。</p>
+<hr>
+<h2 id="RAS技术与错误分类"><a href="#RAS技术与错误分类" class="headerlink" title="RAS技术与错误分类"></a>RAS技术与错误分类</h2><h3 id="RAS技术介绍"><a href="#RAS技术介绍" class="headerlink" title="RAS技术介绍"></a>RAS技术介绍</h3><p>RAS(Reliability, Availability, and Serviceability)是现代服务器CPU的关键技术，用于提高系统的可靠性、可用性和可维护性。</p>
+<h3 id="错误分类"><a href="#错误分类" class="headerlink" title="错误分类"></a>错误分类</h3><h3 id="错误处理流程"><a href="#错误处理流程" class="headerlink" title="错误处理流程"></a>错误处理流程</h3><ol>
+<li>透明错误：已被硬件纠正，上层无需处理</li>
+<li>可纠正错误：标记错误位置，通过RAS技术修复，用户通常不会感知</li>
+<li>延迟错误：标记毒性数据位置，限制传播，避免演变为更严重问题</li>
+<li>不可纠正错误：尝试隔离故障，严重时系统宕机，需通过带外管理软件恢复或重启</li>
+<li>硬件永久性故障：需更换硬件或启用备用设备</li>
+</ol>
+<h3 id="RAS系统架构"><a href="#RAS系统架构" class="headerlink" title="RAS系统架构"></a>RAS系统架构</h3><p>故障管理系统由多层组件协同工作：</p>
+<ul>
+<li>HDM(带外管理)：故障定位系统核心，负责收集、汇总和分析故障</li>
+<li>处理器平台：增强对处理器、内存、PCIe设备硬件故障的管理能力</li>
+<li>CPLD：与各硬件模块接口，捕获异常状态，向HDM传递故障信息</li>
+<li>BIOS：实现CPU、内存、PCIe及存储设备的故障收集和定位</li>
+<li>客户界面：通过HDM的Web界面进行远程或本地系统维护</li>
+<li>通信协议：包括eSPI、SPI、PCIe、UART、I2C、SMBUS、LocalBus等</li>
+</ul>
+<hr>
+<h2 id="MCA架构"><a href="#MCA架构" class="headerlink" title="MCA架构"></a>MCA架构</h2><blockquote>
+<p>x86处理器（1978 年）将原本属于RISC架构（起源于 1981 年）专属的诸如机器校验架构（Machine Check Architecture, MCA）等特性移植了过来。</p>
+</blockquote>
+<h3 id="MCA基本概念"><a href="#MCA基本概念" class="headerlink" title="MCA基本概念"></a>MCA基本概念</h3><p><strong>MCA(Machine Check Architecture)</strong> 是硬件错误检测和上报机制，通过 <strong>MSR(Model Specific Register)</strong> 实现检测和记录错误信息，MSR分为两个部分，一部分用来进行设置，另一部分用来描述发生的硬件错误。当CPU检测到不可纠正的MCE（Machine Check Error）时，就会触发Machine Check Exception，通常软件会注册相关的函数来处理这个exception，在这个函数中会通过读取MSR来收集MCE的错误信息，然后重启系统。MCA以bank为单位对错误进行处理，全局相关的寄存器组定义了如何开启MCA的能力。每一个 BANK 则具体对应一类错误源，如 CPU，MEMORY，CACHE，CHIPSET 等等。每一个 BANK 都可以进行单独的控制，这样软件就能够针对每一个 BANK 使用特定的方式进行处理。由于 MCA 以时间窗口为单位对错误进行采样，因此在每一个采样结束时有可能会发现有不止一个的错误产生，但是只会触发一次中断或者异常，因此当软件进行处理时必要要轮询所有的 BANK 以确保每一个产生的错误都可以被处理。</p>
+<p>Intel在MCA的基础上又推出了EMCA，简单来讲它可以将MCE和CMCI转换成SMI，让Firmware（BIOS）可以先行处理，然后再丢给OS。AMD也有类似的机制，只是不叫EMCA。</p>
+<blockquote>
+<p>参考链接：<a target="_blank" rel="noopener" href="https://www.cnblogs.com/quenby/p/5045865.html">服务器RAS性能 - quenby - 博客园</a></p>
+</blockquote>
+<h3 id="MCA故障分类"><a href="#MCA故障分类" class="headerlink" title="MCA故障分类"></a>MCA故障分类</h3><hr>
+<h3 id="Intel-G40-G50-crashdump文件解析"><a href="#Intel-G40-G50-crashdump文件解析" class="headerlink" title="Intel G40&#x2F;G50 crashdump文件解析"></a>Intel G40&#x2F;G50 crashdump文件解析</h3><h4 id="环境准备"><a href="#环境准备" class="headerlink" title="环境准备"></a>环境准备</h4><p>在Windows 11系统下准备Python环境(如缺少相关库文件，参考Readme说明)</p>
+<h4 id="日志解析步骤"><a href="#日志解析步骤" class="headerlink" title="日志解析步骤"></a>日志解析步骤</h4><ol>
+<li>将黑盒日志目录<code>bmcblackinfo\bmcloginfo\log\oemlog\crashdump</code>中的<code>crashdump-xxx.json</code>文件拷贝到<code>cscripts\cscripts\summarizer</code>目录</li>
+<li>在软件所在目录执行：<code>python cd_summarizer.py crashdump-2024.08.22_12.06.23.json</code></li>
+</ol>
+<h4 id="问题定位"><a href="#问题定位" class="headerlink" title="问题定位"></a>问题定位</h4><p>在<code>cscripts\cscripts\summarizer</code>目录下查找解析后的文件</p>
+<h3 id="BMC下载crashdump日志"><a href="#BMC下载crashdump日志" class="headerlink" title="BMC下载crashdump日志"></a>BMC下载crashdump日志</h3><pre><code class="language-shell">cd /var/log
+chmod 777 crashdump
+./crashdump --dump-now
+# 将生成的json文件拷贝出来
+</code></pre>
+<h3 id="关键日志文件"><a href="#关键日志文件" class="headerlink" title="关键日志文件"></a>关键日志文件</h3><ul>
+<li><strong>BAFI_crashdump_.json</strong>：主要解析文件，关注bank信息</li>
+<li><strong>AssertInformation.dat</strong>：查看CPU的PPIN，判断CPU是否更换过</li>
+<li><strong>idl.log</strong>：查看对服务器的操作记录，MCE错误信息，发生时间和位置</li>
+<li><strong>maintenance.log</strong>：当CPU发生Correctable MCERR但未触发ACD时，查看哪个bank报错</li>
+</ul>
+<blockquote>
+<p>crshdump工具可以抓取bmc寄存器信息（首先请确保当前处于caterr状态）</p>
+</blockquote>
+<hr>
+<h2 id="故障分析流程"><a href="#故障分析流程" class="headerlink" title="故障分析流程"></a>故障分析流程</h2><h3 id="MCE问题分析步骤"><a href="#MCE问题分析步骤" class="headerlink" title="MCE问题分析步骤"></a>MCE问题分析步骤</h3><ol>
+<li><p><strong>初步排查</strong>：</p>
+<ul>
+<li>查看SEL日志中MCE发生前是否有power报错、超温问题、POSTError或内存&#x2F;PCIe设备报错</li>
+<li>如有这类报错，优先解决这些错误</li>
+</ul>
+</li>
+<li><p><strong>仅有CorrectableMCERR</strong>：</p>
+<ul>
+<li>如果只有CorrectableMCERR且没有MCE发生</li>
+<li>查看黑匣子的maintenance.log文件，确认是哪个bank报错</li>
+<li>或抓取OS日志分析，联系研发进行深入分析</li>
+</ul>
+</li>
+<li><p><strong>发生MCE并触发ACD</strong>：</p>
+<ul>
+<li>如果CPU发生MCE并触发了ACD</li>
+<li>查看黑匣子的idl日志，确认哪颗CPU的哪个bank引发MCE，以及发生时间</li>
+<li>根据时间戳查找BAFI解析的crashdump日志进行分析</li>
+</ul>
+</li>
+<li><p><strong>Crashdump分析原则</strong>：</p>
+<ul>
+<li>确定哪颗CPU先发生MCERR</li>
+<li>分析该CPU报错的bank</li>
+<li>如果既有core设备报错又有uncore设备报错，先解决uncore问题</li>
+<li>如果先报错的CPU只有core报错，而另一颗CPU有uncore报错，优先排除另一颗CPU的uncore问题</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="📚-参考资料"><a href="#📚-参考资料" class="headerlink" title="📚 参考资料"></a>📚 参考资料</h2><ul>
+<li><a target="_blank" rel="noopener" href="https://huataihuang.gitbooks.io/cloud-atlas/content/os/linux/kernel/cpu/analysis_cpu_mce.html">MCA介绍原理</a></li>
+<li><a target="_blank" rel="noopener" href="https://nwe38u1f33.feishu.cn/docx/UV5Odi0CYondAfxmJLAcIyfAnIf">研发对CPU MCE培训</a></li>
+<li><a target="_blank" rel="noopener" href="https://blog.csdn.net/chengm8/article/details/53003134">MCA机制详解</a></li>
+<li><a target="_blank" rel="noopener" href="https://www.h3c.com/cn/Service/Document_Software/Document_Center/Home/Server/00-Public/Learn_Technologies/White_Paper/H3C_AMD_G6_RAS_WP-14498/">H3C AMD G6 RAS技术白皮书</a></li>
+<li><a target="_blank" rel="noopener" href="https://www.kernel.org/doc/html/v4.14/driver-api/edac.html">EDAC文档</a></li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          
+
+<div class="post-copyright">
+<ul>
+  <li class="post-copyright-author">
+      <strong>本文作者： </strong>wangjun
+  </li>
+  <li class="post-copyright-link">
+      <strong>本文链接：</strong>
+      <a href="https://crayonw.github.io/2025/07/03/%E6%9C%8D%E5%8A%A1%E5%99%A8Crashdump%E5%88%86%E6%9E%90%E6%8C%87%E5%8D%97/" title="服务器Crashdump分析指南">https://crayonw.github.io/2025/07/03/服务器Crashdump分析指南/</a>
+  </li>
+  <li class="post-copyright-license">
+      <strong>版权声明： </strong>本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="noopener" target="_blank"><i class="fab fa-fw fa-creative-commons"></i>BY-NC-SA</a> 许可协议。转载请注明出处！
+  </li>
+</ul>
+</div>
+
+          <div class="post-tags">
+              <a href="/tags/%E6%9C%8D%E5%8A%A1%E5%99%A8/" rel="tag"># 服务器</a>
+              <a href="/tags/Crashdump/" rel="tag"># Crashdump</a>
+              <a href="/tags/RAS/" rel="tag"># RAS</a>
+              <a href="/tags/MCA/" rel="tag"># MCA</a>
+              <a href="/tags/%E6%95%85%E9%9A%9C%E5%88%86%E6%9E%90/" rel="tag"># 故障分析</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2025/06/04/%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%A1%AC%E4%BB%B6%E6%89%AB%E7%9B%B2/" rel="prev" title="服务器硬件扫盲">
+                  <i class="fa fa-angle-left"></i> 服务器硬件扫盲
+                </a>
+            </div>
+            <div class="post-nav-item">
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 2025 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">CrayonW</span>
+  </div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<style>
+/* 浅色模式：显式定义，覆盖 NexT 的 prefers-color-scheme 媒体查询 */
+:root:not([data-theme="dark"]) {
+  --body-bg-color: #f5f5f5 !important;
+  --content-bg-color: #fff !important;
+  --card-bg-color: #fff !important;
+  --text-color: #555 !important;
+  --text-color-secondary: #666 !important;
+  --blockquote-color: #999 !important;
+  --link-color: #555 !important;
+  --link-color-hover: #222 !important;
+  --brand-color: #555 !important;
+  --brand-color-hover: #222 !important;
+  --table-row-odd-bg-color: #f8f8f8 !important;
+  --table-row-hover-bg-color: #f0f0f0 !important;
+  --menu-item-bg-color: transparent !important;
+}
+/* 深色模式：通过 data-theme 属性强制切换 */
+[data-theme="dark"] {
+  --body-bg-color: #282828 !important;
+  --content-bg-color: #333 !important;
+  --card-bg-color: #555 !important;
+  --text-color: #ccc !important;
+  --text-color-secondary: #bbb !important;
+  --blockquote-color: #999 !important;
+  --link-color: #abc !important;
+  --link-color-hover: #cde !important;
+  --brand-color: #ccc !important;
+  --brand-color-hover: #ddd !important;
+  --table-row-odd-bg-color: #303030 !important;
+  --table-row-hover-bg-color: #353535 !important;
+  --menu-item-bg-color: #333 !important;
+  --btn-bg: #555 !important;
+  --btn-color: #ccc !important;
+  --btn-border-color: #555 !important;
+}
+</style>
+<script>
+(function() {
+  // === 日夜切换（使用 data-theme 属性） ===
+  var saved = localStorage.getItem('nexst-theme');
+  if (saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+
+  if (!document.getElementById('darkmode-toggle')) {
+    var btn = document.createElement('div');
+    btn.id = 'darkmode-toggle';
+    btn.setAttribute('role', 'button');
+    btn.setAttribute('aria-label', '日夜模式切换');
+    btn.innerHTML = '<i class="fa fa-adjust"></i>';
+    btn.style.cssText = 'position:fixed;bottom:70px;right:20px;width:40px;height:40px;border-radius:50%;background:var(--btn-bg,#333);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:9999;font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,.15);transition:all .3s;opacity:.8;';
+    btn.onmouseover = function() { this.style.opacity = '1'; };
+    btn.onmouseout = function() { this.style.opacity = '.8'; };
+    btn.onclick = function() {
+      var html = document.documentElement;
+      var isDark = html.getAttribute('data-theme') === 'dark';
+      if (isDark) {
+        html.removeAttribute('data-theme');
+        localStorage.removeItem('nexst-theme');
+      } else {
+        html.setAttribute('data-theme', 'dark');
+        localStorage.setItem('nexst-theme', 'dark');
+      }
+    };
+    document.body.appendChild(btn);
+  }
+})();
+</script>
+
+</body>
+</html>
