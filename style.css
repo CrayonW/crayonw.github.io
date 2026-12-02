@@ -108,6 +108,23 @@ article pre {
 
 article img { max-width: 100%; height: auto; }
 
+article table {
+  width: 100%;
+  border-collapse: collapse;
+  overflow-wrap: anywhere;
+}
+
+article th,
+article td {
+  padding: .5rem .65rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+article thead { background: #f5f5f7; }
+article tbody th { font-weight: 500; }
+
 .back-link {
   display: inline-block;
   margin-top: 1.5rem;
